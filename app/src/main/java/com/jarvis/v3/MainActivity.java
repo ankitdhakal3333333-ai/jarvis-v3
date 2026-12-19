@@ -566,4 +566,112 @@ private void checkAndInstallLatestApk() {
         }
     }).start();
 }
-    
+    private byte[] extractApkFromZip(InputStream zipIn) throws Exception {
+    try (ZipInputStream zis = new ZipInputStream(zipIn)) {
+        ZipEntry ze;
+        while ((ze = zis.getNextEntry()) != null) {
+            if (ze.getName().toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
+                return bos.toByteArray();
+            }
+        }
+    }
+    return null;
+}
+
+private void installApkBytes(byte[] apkBytes) {
+    try {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            toast("Settings मा 'Install unknown apps' Allow गर्नुहोस्");
+            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+            return;
+        }
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        int sessionId = pi.createSession(params);
+        PackageInstaller.Session session = pi.openSession(sessionId);
+        try (OutputStream out = session.openWrite("jarvis.apk", 0, apkBytes.length)) {
+            out.write(apkBytes);
+            session.fsync(out);
+        }
+        Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+        PendingIntent piIntent = PendingIntent.getBroadcast(this, sessionId,
+                resultIntent, flags);
+        session.commit(piIntent.getIntentSender());
+        session.close();
+    } catch (Exception e) {
+        toast("Install error: " + e.getMessage());
+    }
+}
+
+private String callChatApi(String baseUrl, String model, String apiKey, String prompt) throws Exception {
+    String base = baseUrl.trim();
+    while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+    String endpoint;
+    if (base.endsWith("/chat/completions")) endpoint = base;
+    else if (base.endsWith("/v1") || base.endsWith("/openai") || base.endsWith("/api"))
+        endpoint = base + "/chat/completions";
+    else endpoint = base + "/v1/chat/completions";
+
+    HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+    conn.setRequestMethod("POST");
+    conn.setConnectTimeout(10000);
+    conn.setReadTimeout(20000);
+    conn.setRequestProperty("Content-Type", "application/json");
+    conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+    conn.setRequestProperty("Connection", "close");
+    conn.setDoOutput(true);
+
+    JSONObject body = new JSONObject();
+    body.put("model", model);
+    JSONArray msgs = new JSONArray();
+    JSONObject sys = new JSONObject();
+    sys.put("role", "system");
+    sys.put("content",
+            "You are JARVIS V3, concise Android AI. Reply briefly (1-2 sentences). "
+            + "For phone automation, reply ONLY starting with [RUN] followed by semicolon-separated steps: "
+            + "open:youtube; torch:on; say:Hello; battery; time; search:query; url:https://...; settings:wifi. "
+            + "If user asks to update code/file on GitHub, reply ONLY: [GITHUB] path ||| commit_message ||| file_content. "
+            + "No markdown fences.");
+    msgs.put(sys);
+    JSONObject user = new JSONObject();
+    user.put("role", "user");
+    user.put("content", prompt);
+    msgs.put(user);
+    body.put("messages", msgs);
+    body.put("max_tokens", 150);
+    body.put("reasoning_effort", "minimal");
+
+    try (OutputStream os = conn.getOutputStream()) {
+        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+    }
+    int code = conn.getResponseCode();
+    if (code != 200) {
+        throw new Exception("HTTP " + code + ": " + truncate(readStream(conn.getErrorStream()), 120));
+    }
+    JSONObject json = new JSONObject(readStream(conn.getInputStream()));
+    return json.getJSONArray("choices").getJSONObject(0)
+            .getJSONObject("message").getString("content").trim();
+}
+
+private static String readStream(InputStream is) throws Exception {
+    if (is == null) return "";
+    StringBuilder sb = new StringBuilder();
+    try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = br.readLine()) != null) sb.append(line);
+    }
+    return sb.toString();
+}
+
+private static String truncate(String s, int n) {
+    return s == null ? "" : (s.length() <= n ? s : s.substring(0, n) + "…");
+}
