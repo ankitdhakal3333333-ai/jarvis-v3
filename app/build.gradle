@@ -1,0 +1,20 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.jarvis.v3'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.jarvis.v3"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "3.0.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+}
