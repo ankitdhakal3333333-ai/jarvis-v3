@@ -675,3 +675,240 @@ private static String readStream(InputStream is) throws Exception {
 private static String truncate(String s, int n) {
     return s == null ? "" : (s.length() <= n ? s : s.substring(0, n) + "…");
 }
+    private String processLocal(String raw) {
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        if (s.startsWith("my name is ") || s.startsWith("mero naam ")) {
+            String name = raw.trim().substring(s.startsWith("my name is ") ? 11 : 10).trim();
+            if (!name.isEmpty()) { sp.edit().putString(KEY_NAME, name).apply(); return "Nice to meet you, " + name + "."; }
+        }
+        if (s.contains("what is my name") || s.contains("mero naam ke") || s.contains("who am i")) {
+            String n = sp.getString(KEY_NAME, null);
+            return n == null ? "I don't know your name yet." : "You are " + n + ".";
+        }
+        if (s.startsWith("open ") || s.startsWith("khol ") || s.startsWith("launch ")) {
+            int cut = s.startsWith("open ") ? 5 : s.startsWith("khol ") ? 5 : 7;
+            String app = raw.trim().substring(cut).trim();
+            return openApp(app) ? "Opening " + app + "." : "App '" + app + "' भेटिएन।";
+        }
+        if (s.contains("time") || s.contains("samaya")) {
+            return "It's " + new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date()) + ".";
+        }
+        if (s.contains("battery") || s.contains("charge")) {
+            int p = batteryPercent();
+            return p < 0 ? "Battery पढ्न सकिएन।" : "Battery at " + p + "%.";
+        }
+        if (s.contains("flashlight") || s.contains("torch") || s.contains("batti")) {
+            boolean off = s.contains("off") || s.contains("band");
+            return setTorch(!off) ? ("Flashlight " + (off ? "off." : "on.")) : "Flashlight भएन।";
+        }
+        if (s.contains("clear memory") || s.contains("forget")) {
+            sp.edit().clear().apply();
+            chatLog.setText("JARVIS: Memory cleared.\n\n");
+            return "Memory cleared.";
+        }
+        if (s.equals("help") || s.contains("what can you do")) {
+            return "Local: open apps/time/battery/torch. AI: 'मलाई morning routine बनाऊ' वा 'update apk'.";
+        }
+        return null;
+    }
+
+    private boolean openApp(String nameFragment) {
+        try {
+            Intent main = new Intent(Intent.ACTION_MAIN);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            PackageManager pm = getPackageManager();
+            List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+            String needle = nameFragment.toLowerCase(Locale.ROOT);
+            for (ResolveInfo ri : apps) {
+                CharSequence label = ri.loadLabel(pm);
+                String pkg = ri.activityInfo.packageName;
+                if ((label != null && label.toString().toLowerCase(Locale.ROOT).contains(needle))
+                        || pkg.toLowerCase(Locale.ROOT).contains(needle)) {
+                    Intent launch = new Intent(Intent.ACTION_MAIN);
+                    launch.addCategory(Intent.CATEGORY_LAUNCHER);
+                    launch.setClassName(pkg, ri.activityInfo.name);
+                    launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private void openUrl(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable ignored) {}
+    }
+
+    private void openSystemSettings(String what) {
+        String action = Settings.ACTION_SETTINGS;
+        String w = what.toLowerCase(Locale.ROOT);
+        if (w.contains("wifi")) action = Settings.ACTION_WIFI_SETTINGS;
+        else if (w.contains("bluetooth")) action = Settings.ACTION_BLUETOOTH_SETTINGS;
+        else if (w.contains("location")) action = Settings.ACTION_LOCATION_SOURCE_SETTINGS;
+        else if (w.contains("sound")) action = Settings.ACTION_SOUND_SETTINGS;
+        else if (w.contains("display")) action = Settings.ACTION_DISPLAY_SETTINGS;
+        else if (w.contains("battery")) action = "android.settings.BATTERY_SAVER_SETTINGS";
+        else if (w.contains("app")) action = Settings.ACTION_APPLICATION_SETTINGS;
+        try {
+            Intent i = new Intent(action);
+            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable ignored) {}
+    }
+
+    private int batteryPercent() {
+        try {
+            BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+            return bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        } catch (Throwable e) { return -1; }
+    }
+
+    private boolean setTorch(boolean on) {
+        try {
+            CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return false;
+            String[] ids = cm.getCameraIdList();
+            if (ids.length == 0) return false;
+            cm.setTorchMode(ids[0], on);
+            return true;
+        } catch (Throwable e) { return false; }
+    }
+
+    private void append(String line) {
+        chatLog.append(line + "\n\n");
+        scrollView.post(() -> scrollView.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void saveHistory() {
+        String h = chatLog.getText().toString();
+        if (h.length() > 4000) h = h.substring(h.length() - 4000);
+        sp.edit().putString(KEY_HIST, h).apply();
+    }
+
+    private void speak(String text) {
+        if (ttsReady && tts != null) {
+            try { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jv3"); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private void launchVoice() {
+        try {
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toString());
+            startActivityForResult(i, REQ_VOICE);
+        } catch (Throwable e) { toast("Voice recognizer छैन।"); }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_VOICE && res == RESULT_OK && data != null) {
+            ArrayList<String> list = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (list != null && !list.isEmpty()) {
+                input.setText(list.get(0));
+                sendInput();
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) {} }
+        if (installReceiver != null) { try { unregisterReceiver(installReceiver); } catch (Throwable ignored) {} }
+        super.onDestroy();
+    }
+
+    static class SecureKeyStore {
+        private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
+        private static final String KEY_ALIAS = "jarvis_master_key_v1";
+        private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+        private static final int GCM_IV_LENGTH = 12;
+        private static final int GCM_TAG_BITS = 128;
+        private final SharedPreferences sp;
+
+        SecureKeyStore(Context ctx) {
+            this.sp = ctx.getApplicationContext()
+                    .getSharedPreferences("jarvis_secrets", Context.MODE_PRIVATE);
+            try { ensureMasterKey(); } catch (Throwable ignored) {}
+        }
+
+        private void ensureMasterKey() {
+            try {
+                KeyStore ks = KeyStore.getInstance(ANDROID_KEYSTORE);
+                ks.load(null);
+                if (ks.containsAlias(KEY_ALIAS)) return;
+                KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE);
+                kg.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256).build());
+                kg.generateKey();
+            } catch (Throwable ignored) {}
+        }
+
+        boolean put(String key, String plaintext) {
+            if (plaintext == null || plaintext.isEmpty()) {
+                sp.edit().remove(key).apply();
+                return true;
+            }
+            try {
+                SecretKey sk = getMasterKey();
+                if (sk == null) {
+                    sp.edit().putString(key, Base64.encodeToString(
+                            plaintext.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP)).apply();
+                    return true;
+                }
+                Cipher c = Cipher.getInstance(TRANSFORMATION);
+                c.init(Cipher.ENCRYPT_MODE, sk);
+                byte[] iv = c.getIV();
+                byte[] ct = c.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+                byte[] combined = new byte[iv.length + ct.length];
+                System.arraycopy(iv, 0, combined, 0, iv.length);
+                System.arraycopy(ct, 0, combined, iv.length, ct.length);
+                sp.edit().putString(key, Base64.encodeToString(combined, Base64.NO_WRAP)).apply();
+                return true;
+            } catch (Throwable e) { return false; }
+        }
+
+        String get(String key) {
+            String stored = sp.getString(key, null);
+            if (stored == null) return null;
+            try {
+                byte[] combined = Base64.decode(stored, Base64.NO_WRAP);
+                if (combined.length < GCM_IV_LENGTH + 16) {
+                    return new String(combined, StandardCharsets.UTF_8);
+                }
+                byte[] iv = new byte[GCM_IV_LENGTH];
+                byte[] ct = new byte[combined.length - GCM_IV_LENGTH];
+                System.arraycopy(combined, 0, iv, 0, GCM_IV_LENGTH);
+                System.arraycopy(combined, GCM_IV_LENGTH, ct, 0, ct.length);
+                SecretKey sk = getMasterKey();
+                if (sk == null) return null;
+                Cipher c = Cipher.getInstance(TRANSFORMATION);
+                c.init(Cipher.DECRYPT_MODE, sk, new GCMParameterSpec(GCM_TAG_BITS, iv));
+                return new String(c.doFinal(ct), StandardCharsets.UTF_8);
+            } catch (Throwable e) { return null; }
+        }
+
+        void remove(String key) { sp.edit().remove(key).apply(); }
+
+        private SecretKey getMasterKey() {
+            try {
+                KeyStore ks = KeyStore.getInstance(ANDROID_KEYSTORE);
+                ks.load(null);
+                return (SecretKey) ks.getKey(KEY_ALIAS, null);
+            } catch (Throwable e) { return null; }
+        }
+    }
+}
