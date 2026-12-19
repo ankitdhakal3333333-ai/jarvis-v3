@@ -497,5 +497,73 @@ public class MainActivity extends Activity {
             put.setRequestProperty("Content-Type", "application/json");
             put.setRequestProperty("User-Agent", "JarvisV3");
             put.setDoOutput(true);
-            try (OutputStream os = put.getOutputStream()) {
+                    try (OutputStream os = put.getOutputStream()) {
+            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        int code = put.getResponseCode();
+        final String msg = (code == 200 || code == 201)
+                ? "✅ GitHub मा commit भयो → Actions ले APK build गर्दैछ!"
+                : "GitHub error HTTP " + code;
+        runOnUiThread(() -> {
+            append("JARVIS: " + msg);
+            speak(msg);
+        });
+    } catch (Exception e) {
+        runOnUiThread(() -> append("JARVIS: GitHub error: " + e.getMessage()));
+    }
+}
+
+private void checkAndInstallLatestApk() {
+    final String repo = sp.getString(PREF_REPO, "");
+    final String token = keyStore.get(SECRET_GH);
+    if (repo.isEmpty() || token == null || token.isEmpty()) {
+        toast("⚙️ मा GitHub Repo र PAT हाल्नुहोस्");
+        return;
+    }
+    append("JARVIS: GitHub बाट नयाँ APK खोज्दैछु…");
+    new Thread(() -> {
+        try {
+            String url = "https://api.github.com/repos/" + repo + "/actions/artifacts?per_page=10";
+            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("User-Agent", "JarvisV3");
+            if (conn.getResponseCode() != 200) {
+                throw new Exception("Artifacts API HTTP " + conn.getResponseCode());
+            }
+            JSONObject json = new JSONObject(readStream(conn.getInputStream()));
+            JSONArray arr = json.getJSONArray("artifacts");
+            JSONObject target = null;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject a = arr.getJSONObject(i);
+                String name = a.optString("name", "");
+                if ((name.contains("jarvis") || name.contains("apk")) && !a.optBoolean("expired", false)) {
+                    target = a;
+                    break;
+                }
+            }
+            if (target == null) throw new Exception("कुनै APK artifact भेटिएन");
+
+            String downloadUrl = target.getString("archive_download_url");
+            HttpURLConnection dl = (HttpURLConnection) new URL(downloadUrl).openConnection();
+            dl.setRequestProperty("Authorization", "Bearer " + token);
+            dl.setRequestProperty("User-Agent", "JarvisV3");
+            dl.setInstanceFollowRedirects(true);
+
+            byte[] apkBytes = extractApkFromZip(dl.getInputStream());
+            if (apkBytes == null || apkBytes.length < 10000) {
+                throw new Exception("APK निकाल्न सकिएन (सानो/खाली)");
+            }
+
+            runOnUiThread(() -> append("JARVIS: APK डाउनलोड भयो (" + (apkBytes.length / 1024) + " KB) → Installer खोल्दैछु…"));
+            installApkBytes(apkBytes);
+        } catch (Exception e) {
+            final String err = "APK update error: " + e.getMessage();
+            runOnUiThread(() -> {
+                append("JARVIS: " + err);
+                speak(err);
+            });
+        }
+    }).start();
+}
     
