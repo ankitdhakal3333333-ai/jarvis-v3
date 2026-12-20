@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
         try {
             sp = getSharedPreferences(PREF, MODE_PRIVATE);
             keyStore = new SecureKeyStore(this);
+            registerInstallReceiver();
             buildUi();
             initJsEngine();
             updateStatus();
