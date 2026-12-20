@@ -556,6 +556,7 @@ private void handleAiResponse(String out) {
     } catch (Throwable ignored) {}
 
     append("JARVIS: " + out);
+    saveToContext("assistant", out);
     speak(out);
     saveHistory();
     busy = false; if (btnSend != null) btnSend.setEnabled(true);
