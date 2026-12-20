@@ -1,59 +1,32 @@
 name: Build JARVIS APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure stable keystore
+        run: |
+          if [ ! -f app/jarvis.keystore ]; then
+            keytool -genkeypair -v -keystore app/jarvis.keystore -storepass jarvis123 -keypass jarvis123 -alias jarvis -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Jarvis, OU=Dev, O=Jarvis, L=KTM, S=NP, C=NP"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add app/jarvis.keystore
+            git commit -m "Add stable signing keystore [skip ci]"
+            git push
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Patch MainActivity bugs
-        run: |
-          python3 - << 'PYEOF'
-          import re
-          p = "app/src/main/java/com/jarvis/v3/MainActivity.java"
-          s = open(p, encoding="utf-8").read()
-
-          # 1) toast -> UI thread (fix crash)
-          s = re.sub(
-              r'private void toast\(String msg\)\s*\{[^}]*\}',
-              'private void toast(String msg) { runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()); }',
-              s
-          )
-
-          # 2) time bug: 'timeout' shouldn't trigger time
-          s = s.replace('s.contains("time")', '(s.equals("time") || s.startsWith("time "))')
-
-          # 3) read timeout 20s -> 60s
-          s = s.replace('setReadTimeout(20000)', 'setReadTimeout(60000)')
-
-          # 4) explicit package for install broadcast (Android 14+)
-          s = s.replace(
-              'Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");',
-              'Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");\n            resultIntent.setPackage(getPackageName());'
-          )
-
-          # 5) reasoning_effort low only for gpt-oss
-          if 'reasoning_effort' not in s:
-              s = s.replace(
-                  'body.put("max_tokens", 800);',
-                  'body.put("max_tokens", 800);\n        if (model.toLowerCase(Locale.ROOT).contains("gpt-oss")) { body.put("reasoning_effort", "low"); }'
-              )
-
-          # 6) AI system prompt ma user ko naam samjhaune
-          s = s.replace(
-              '"You are JARVIS V3, concise Android AI. Reply briefly (1-2 sentences). "',
-              '"You are JARVIS V3. User name is " + sp.getString(KEY_NAME, "User") + ". Reply briefly (1-2 sentences). "'
-          )
-
-          open(p, "w", encoding="utf-8").write(s)
-          print("Patched OK")
-          PYEOF
-
-      - name: Accept licenses & install SDK packages
+      - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
@@ -65,7 +38,10 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest "$APK" --title "JARVIS Latest" --notes "Auto build"
