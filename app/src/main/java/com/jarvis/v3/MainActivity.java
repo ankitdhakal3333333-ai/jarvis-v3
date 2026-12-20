@@ -776,6 +776,7 @@ private String processLocal(String raw) {
     protected void onDestroy() {
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) {} }
         if (jsEngine != null) { try { jsEngine.destroy(); } catch (Throwable ignored) {} }
+        if (installReceiver != null) { try { unregisterReceiver(installReceiver); } catch (Throwable ignored) {} }
         super.onDestroy();
     }
 
