@@ -488,6 +488,7 @@ private JSONArray loadContext() {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
         input.setText("");
+        saveToContext("user", text);
         append("You: " + text);
         String low = text.toLowerCase(Locale.ROOT);
 
