@@ -327,6 +327,11 @@ public class MainActivity extends Activity {
         btnSkills.setTextSize(12);
         btnSkills.setOnClickListener(v -> listSkills());
         apiBtns.addView(btnSkills);
+        Button btnUpdate = new Button(this);
+btnUpdate.setText("Update APK");
+btnUpdate.setTextSize(12);
+btnUpdate.setOnClickListener(v -> downloadAndInstallUpdate());
+apiBtns.addView(btnUpdate);
 
         apiPanel.addView(apiBtns);
         root.addView(apiPanel);
