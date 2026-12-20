@@ -663,7 +663,81 @@ private static String readStream(java.io.InputStream is) throws Exception {
 private static String truncate(String s, int n) {
     return s == null ? "" : (s.length() <= n ? s : s.substring(0, n) + "…");
 }
+private void registerInstallReceiver() {
+    installReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                toast("APK install भयो ✅");
+            } else {
+                toast("Install status: " + status);
+            }
+        }
+    };
+    IntentFilter f = new IntentFilter("com.jarvis.v3.INSTALL_RESULT");
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(installReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+    else registerReceiver(installReceiver, f);
+}
 
+private void downloadAndInstallUpdate() {
+    append("JARVIS: नयाँ APK डाउनलोड गर्दैछु…");
+    new Thread(() -> {
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(UPDATE_URL).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", "JarvisV3");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new Exception("HTTP " + code);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            try (java.io.InputStream in = conn.getInputStream()) {
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            }
+            byte[] apkBytes = bos.toByteArray();
+            if (apkBytes.length < 10000) throw new Exception("APK सानो छ");
+            runOnUiThread(() -> append("JARVIS: डाउनलोड भयो (" + (apkBytes.length / 1024) + " KB) → Installer खोल्दैछु…"));
+            installApkBytes(apkBytes);
+        } catch (Exception e) {
+            String err = e.getMessage();
+            runOnUiThread(() -> { append("JARVIS: update error: " + err); toast("Update error: " + err); });
+        }
+    }).start();
+}
+
+private void installApkBytes(byte[] apkBytes) {
+    try {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            toast("Settings मा 'Install unknown apps' Allow गर्नुहोस्");
+            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+            return;
+        }
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        int sessionId = pi.createSession(params);
+        PackageInstaller.Session session = pi.openSession(sessionId);
+        try (OutputStream out = session.openWrite("jarvis.apk", 0, apkBytes.length)) {
+            out.write(apkBytes);
+            session.fsync(out);
+        }
+        Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");
+        resultIntent.setPackage(getPackageName());
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+        PendingIntent piIntent = PendingIntent.getBroadcast(this, sessionId, resultIntent, flags);
+        session.commit(piIntent.getIntentSender());
+        session.close();
+    } catch (Exception e) {
+        toast("Install error: " + e.getMessage());
+    }
+}
 private String processLocal(String raw) {
     String s = raw.trim().toLowerCase(Locale.ROOT);
     if (s.startsWith("my name is ") || s.startsWith("mero naam ")) {
