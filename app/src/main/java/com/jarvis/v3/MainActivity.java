@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private static final String KEY_HIST = "history";
     private static final String KEY_SKILLS = "local_skills";
     private static final String SECRET_KEY = "api_key";
+    private static final String KEY_CTX = "chat_context";
     private static final String PREF_URL = "api_url";
     private static final String PREF_MODEL = "api_model";
     private static final String DEFAULT_URL = "https://api.groq.com/openai/v1";
