@@ -434,6 +434,27 @@ public class MainActivity extends Activity {
             sp.edit().putString(KEY_SKILLS, obj.toString()).apply();
         } catch (Throwable ignored) {}
     }
+    private void saveToContext(String role, String content) {
+    try {
+        JSONArray arr = new JSONArray(sp.getString(KEY_CTX, "[]"));
+        JSONObject o = new JSONObject();
+        o.put("role", role);
+        o.put("content", content);
+        arr.put(o);
+        if (arr.length() > 8) {
+            JSONArray next = new JSONArray();
+            for (int i = arr.length() - 8; i < arr.length(); i++) next.put(arr.get(i));
+            arr = next;
+        }
+        sp.edit().putString(KEY_CTX, arr.toString()).apply();
+    } catch (Throwable ignored) {}
+}
+
+private JSONArray loadContext() {
+    try { return new JSONArray(sp.getString(KEY_CTX, "[]")); }
+    catch (Throwable e) { return new JSONArray(); }
+}
+
 
     private String findSkill(String raw) {
         try {
