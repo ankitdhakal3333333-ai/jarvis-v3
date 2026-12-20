@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private SharedPreferences sp;
     private SecureKeyStore keyStore;
     private WebView jsEngine;
+    private BroadcastReceiver installReceiver;
     private boolean jsReady = false;
 
     // Auto-fix state
