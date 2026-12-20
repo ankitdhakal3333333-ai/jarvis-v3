@@ -9,10 +9,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Patch MainActivity bugs
+        run: |
+          F=app/src/main/java/com/jarvis/v3/MainActivity.java
+          sed -i 's/setReadTimeout(20000)/setReadTimeout(60000)/g' $F
+          sed -i 's/s.contains("time")/s.equals("time") || s.startsWith("time ")/g' $F
+          sed -i 's/body.put("max_tokens", 800);/body.put("max_tokens", 800);\n        if (model.toLowerCase().contains("gpt-oss")) { body.put("reasoning_effort", "low"); }/g' $F
       - name: Accept licenses & install SDK packages
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
