@@ -646,12 +646,8 @@ private String callChatApi(String baseUrl, String model, String apiKey, String p
     user.put("role", "user");
     user.put("content", prompt);
     msgs.put(user);
-    body.put("messages", msgs);
-body.put("max_tokens", 800);
-
-try (OutputStream os = conn.getOutputStream()) {
-    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-}
+        body.put("messages", msgs);
+    body.put("max_tokens", 800);
 
     try (OutputStream os = conn.getOutputStream()) {
         os.write(body.toString().getBytes(StandardCharsets.UTF_8));
