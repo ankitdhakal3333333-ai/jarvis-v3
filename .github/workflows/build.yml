@@ -11,10 +11,40 @@ jobs:
           java-version: 17
       - name: Patch MainActivity bugs
         run: |
-          F=app/src/main/java/com/jarvis/v3/MainActivity.java
-          sed -i 's/setReadTimeout(20000)/setReadTimeout(60000)/g' $F
-          sed -i 's/s.contains("time")/s.equals("time") || s.startsWith("time ")/g' $F
-          sed -i 's/body.put("max_tokens", 800);/body.put("max_tokens", 800);\n        if (model.toLowerCase().contains("gpt-oss")) { body.put("reasoning_effort", "low"); }/g' $F
+          python3 - << 'EOF'
+          import re
+          p = "app/src/main/java/com/jarvis/v3/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+
+          # 1. Fix toast() to run on UI thread
+          s = re.sub(
+              r'private void toast\(String msg\)\s*\{[^}]*\}',
+              'private void toast(String msg) { runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()); }',
+              s
+          )
+
+          # 2. Fix time bug (timeoutले time नचिनोस्)
+          s = s.replace('s.contains("time")', '(s.equals("time") || s.startsWith("time ") || s.contains("samaya"))')
+
+          # 3. Increase timeout
+          s = s.replace('setReadTimeout(20000)', 'setReadTimeout(60000)')
+
+          # 4. Fix broadcast package for Android 14+
+          s = s.replace(
+              'Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");',
+              'Intent resultIntent = new Intent("com.jarvis.v3.INSTALL_RESULT");\n            resultIntent.setPackage(getPackageName());'
+          )
+
+          # 5. Add reasoning_effort low only for gpt-oss
+          if 'reasoning_effort' not in s:
+              s = s.replace(
+                  'body.put("max_tokens", 800);',
+                  'body.put("max_tokens", 800);\n        if (model.toLowerCase().contains("gpt-oss")) body.put("reasoning_effort", "low");'
+              )
+
+          open(p, "w", encoding="utf-8").write(s)
+          print("Patched successfully")
+          EOF
       - name: Accept licenses & install SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
