@@ -604,6 +604,10 @@ private static String stripFences(String s) {
     sys.put("role", "system");
     sys.put("content", sysContent);
     msgs.put(sys);
+        if (!prompt.startsWith("Reply only:") && !prompt.startsWith("Fix this JavaScript")) {
+    JSONArray ctx = loadContext();
+    for (int i = 0; i < ctx.length(); i++) msgs.put(ctx.get(i));
+        }
     JSONObject user = new JSONObject();
     user.put("role", "user");
     user.put("content", prompt);
