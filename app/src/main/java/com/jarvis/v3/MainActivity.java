@@ -509,6 +509,7 @@ private JSONArray loadContext() {
         saveToContext("user", text);
         append("You: " + text);
         String low = text.toLowerCase(Locale.ROOT);
+        if (PluginEngine.handleInput(this, text, low)) { saveHistory(); return; }
         if (low.equals("update") || low.equals("update apk") || low.contains("अपडेट")) {
     downloadAndInstallUpdate();
     saveHistory();
