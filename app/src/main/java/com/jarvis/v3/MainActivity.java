@@ -818,13 +818,13 @@ private String processLocal(String raw) {
         catch (Throwable ignored) {}
     }
 
-    private int batteryPercent() {
+     int batteryPercent() {
         try { BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
             return bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); }
         catch (Throwable e) { return -1; }
     }
 
-    private boolean setTorch(boolean on) {
+     boolean setTorch(boolean on) {
         try {
             CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
             if (cm == null) return false;
