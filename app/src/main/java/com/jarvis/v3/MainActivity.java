@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
             registerInstallReceiver();
             buildUi();
             initJsEngine();
+            PluginEngine.init(this);
             updateStatus();
             initTts();
         } catch (Throwable t) {
