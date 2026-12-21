@@ -639,7 +639,7 @@ private static String stripFences(String s) {
     user.put("content", prompt);
     msgs.put(user);
     body.put("messages", msgs);
-    body.put("max_tokens", 800);
+    body.put("max_tokens", 4096);
     if (model.toLowerCase(Locale.ROOT).contains("gpt-oss"))
         body.put("reasoning_effort", "low");
 
