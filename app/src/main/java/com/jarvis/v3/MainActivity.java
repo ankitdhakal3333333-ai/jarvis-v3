@@ -769,7 +769,7 @@ private String processLocal(String raw) {
         return "Local: open apps/time/battery/torch. AI: 'skill बनाऊ: ...' वा 'morning routine बनाऊ'।";
     return null;
 }
-        private boolean openApp(String nameFragment) {
+         boolean openApp(String nameFragment) {
         try {
             Intent main = new Intent(Intent.ACTION_MAIN);
             main.addCategory(Intent.CATEGORY_LAUNCHER);
