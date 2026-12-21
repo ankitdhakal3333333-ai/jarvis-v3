@@ -594,7 +594,7 @@ private static String stripFences(String s) {
     }
     return s.trim();
 }
-    private String callChatApi(String baseUrl, String model, String apiKey, String prompt) throws Exception {
+     String callChatApi(String baseUrl, String model, String apiKey, String prompt) throws Exception {
     String base = baseUrl.trim();
     while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
     String endpoint;
