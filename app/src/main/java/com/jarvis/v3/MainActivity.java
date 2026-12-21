@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
     private Button btnSend;
     private TextToSpeech tts;
     private boolean ttsReady = false, busy = false, apiPanelVisible = false;
-    private SharedPreferences sp;
+     SharedPreferences sp;
     private SecureKeyStore keyStore;
     private WebView jsEngine;
     private android.app.Dialog pluginDialog = null;
