@@ -134,10 +134,11 @@ public class MainActivity extends Activity {
                 }
             });
             jsEngine.addJavascriptInterface(new JsBridge(), "jarvis");
-            jsEngine.loadDataWithBaseURL("about:blank",
-                    "<html><body><script>window.jarvisReady=true;</script></body></html>",
-                    "text/html", "UTF-8", null);
-        } catch (Throwable ignored) {}
+                    jsEngine.loadDataWithBaseURL("about:blank",
+                "<html><body><script>window.jarvisReady=true;</script></body></html>",
+                "text/html", "UTF-8", null);
+        addContentView(jsEngine, new ViewGroup.LayoutParams(1, 1));
+    } catch (Throwable ignored) {}
     }
 
     // ---------- JS BRIDGE ----------
