@@ -837,7 +837,7 @@ private String processLocal(String raw) {
 
      void append(String line) { chatLog.append(line + "\n\n"); scrollView.post(() -> scrollView.fullScroll(View.FOCUS_DOWN)); }
      void saveHistory() { String h = chatLog.getText().toString(); if (h.length() > 4000) h = h.substring(h.length() - 4000); sp.edit().putString(KEY_HIST, h).apply(); }
-    private void speak(String text) { if (ttsReady && tts != null) { try { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jv3"); } catch (Throwable ignored) {} } }
+     void speak(String text) { if (ttsReady && tts != null) { try { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jv3"); } catch (Throwable ignored) {} } }
     private void toast(String msg) { runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()); }
 
     private void launchVoice() {
