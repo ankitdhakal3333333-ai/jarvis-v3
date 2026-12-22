@@ -800,6 +800,11 @@ private void installApkBytes(byte[] apkBytes) {
 }
 private String processLocal(String raw) {
     String s = raw.trim().toLowerCase(Locale.ROOT);
+    if (s.startsWith("termux:") || s.startsWith("shell:")
+        || s.startsWith("git push") || s.startsWith("git pull")
+        || s.startsWith("termux open") || s.startsWith("push code")
+        || s.startsWith("jarvis push") || s.startsWith("jarvis pull"))
+    return null;
     if (s.startsWith("my name is ") || s.startsWith("mero naam ")) {
         String name = raw.trim().substring(s.startsWith("my name is ") ? 11 : 10).trim();
         if (!name.isEmpty()) { sp.edit().putString(KEY_NAME, name).apply(); return "Nice to meet you, " + name + "."; }
