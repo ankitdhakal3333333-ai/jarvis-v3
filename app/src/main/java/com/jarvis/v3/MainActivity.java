@@ -509,6 +509,62 @@ private JSONArray loadContext() {
         saveToContext("user", text);
         append("You: " + text);
         String low = text.toLowerCase(Locale.ROOT);
+        // --- Termux commands ---
+if (low.startsWith("termux:") || low.startsWith("shell:")
+        || low.startsWith("टर्मक्स:")) {
+    int c = text.indexOf(':');
+    String cmd = c > 0 ? text.substring(c + 1).trim() : text;
+    if (cmd.isEmpty()) { append("JARVIS: format → termux: <shell command>"); }
+    else if (!TermuxBridge.isInstalled(this)) {
+        append("JARVIS: Termux install गर्नुहोस् (F-Droid बाट)");
+    } else {
+        boolean ok = TermuxBridge.runCommand(this,
+                TermuxBridge.defaultWorkdir(), cmd, false);
+        append(ok ? ("JARVIS: ⚡ Termux → " + cmd)
+                  : "JARVIS: Termux सँग connect भएन (allow-external-apps=true सेट गर्नुहोस्)");
+        speak(ok ? "Termux command sent" : "Termux connect failed");
+    }
+    saveHistory();
+    return;
+}
+
+// --- Git shortcut (JARVIS repo push) ---
+if (low.equals("git push") || low.equals("push code")
+        || low.equals("jarvis push")) {
+    if (!TermuxBridge.isInstalled(this)) {
+        append("JARVIS: Termux install गर्नुहोस्"); saveHistory(); return;
+    }
+    String cmd = "cd " + TermuxBridge.defaultWorkdir()
+            + " && git add -A && git commit -m \"JARVIS auto update "
+            + System.currentTimeMillis() + "\" || true && git push";
+    TermuxBridge.runCommand(this, TermuxBridge.defaultWorkdir(), cmd, false);
+    append("JARVIS: 🚀 GitHub मा push गर्दैछु…");
+    append("पछि 'update apk' भन्नुहोस् (२–३ मिनेटपछि)");
+    speak("Git push sent");
+    saveHistory();
+    return;
+}
+
+if (low.equals("git pull") || low.equals("jarvis pull")) {
+    if (!TermuxBridge.isInstalled(this)) {
+        append("JARVIS: Termux install गर्नुहोस्"); saveHistory(); return;
+    }
+    TermuxBridge.runCommand(this, TermuxBridge.defaultWorkdir(),
+            "git pull", false);
+    append("JARVIS: ⬇️ GitHub बाट pull गर्दैछु…");
+    saveHistory();
+    return;
+}
+
+if (low.equals("termux open")) {
+    try {
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.termux");
+        if (i != null) startActivity(i);
+        else append("JARVIS: Termux install गर्नुहोस्");
+    } catch (Throwable t) { append("JARVIS: Termux खोल्न सकिएन"); }
+    saveHistory();
+    return;
+}
         if (PluginEngine.handleInput(this, text, low)) { saveHistory(); return; }
         if (low.equals("update") || low.equals("update apk") || low.contains("अपडेट")) {
     downloadAndInstallUpdate();
