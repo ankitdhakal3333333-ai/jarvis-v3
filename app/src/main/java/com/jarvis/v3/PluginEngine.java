@@ -21,8 +21,9 @@ public class PluginEngine {
 
     public static boolean handleInput(MainActivity act, String text, String low) {
         host = act;
+        if (AgentAndCodeRouter.handle(host, text, low)) return true;
         if (low.startsWith("open plugin ") || low.startsWith("plugin खोल ")) {
-            String nm = text.substring(text.indexOf(' ') + 2).trim().toLowerCase(Locale.ROOT);
+            String nm = text.replaceFirst("(?i)^open plugin\s+", "").replaceFirst("(?i)^plugin खोल\s+", "").trim().toLowerCase(Locale.ROOT);
             String html = getPlugin(nm);
             if (html != null) openPluginUi(nm, html);
             else host.append("JARVIS: Plugin भेटिएन → " + nm);
@@ -161,6 +162,10 @@ public class PluginEngine {
         @JavascriptInterface public void torch(boolean on) { host.runOnUiThread(() -> host.setTorch(on)); }
         @JavascriptInterface public int battery() { return host.batteryPercent(); }
         @JavascriptInterface public String time() { return new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date()); }
+        @JavascriptInterface public String listCodeFiles() { return CodeFileManager.list(host); }
+        @JavascriptInterface public String readCodeFile(String n) { return CodeFileManager.read(host, n); }
+        @JavascriptInterface public boolean writeCodeFile(String n, String c) { return CodeFileManager.save(host, n, c); }
+        @JavascriptInterface public boolean deleteCodeFile(String n) { return CodeFileManager.delete(host, n); }
         @JavascriptInterface public void closePlugin() { host.runOnUiThread(() -> { if (pluginDialog != null) pluginDialog.dismiss(); }); }
 
         @JavascriptInterface
