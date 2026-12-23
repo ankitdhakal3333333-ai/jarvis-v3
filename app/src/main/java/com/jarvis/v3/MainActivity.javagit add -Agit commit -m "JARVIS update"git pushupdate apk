@@ -1,6 +1,0 @@
--A
-git commit -m "JARVIS update"
-git pushy
-y
-update apk
-pkg install termux-api -y

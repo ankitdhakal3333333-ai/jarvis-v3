@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#0a0e27;color:#eaeaea;font-family:monospace;display:flex;flex-direction:column;height:100vh}
+#top{padding:8px;background:#141b3a;display:flex;gap:6px;flex-wrap:wrap}
+button{background:#1e3a5f;color:#4ade80;border:1px solid #4ade80;border-radius:6px;padding:6px 10px;font-size:12px}
+#files{max-height:30%;overflow:auto;background:#0f1830;border-bottom:1px solid #1e2a4a}
+.file{padding:8px;border-bottom:1px solid #1e2a4a;cursor:pointer}
+#editor{flex:1;width:100%;background:#0a0e27;color:#eaeaea;border:none;padding:10px;font-family:monospace;font-size:13px}
+#status{padding:4px 8px;background:#141b3a;color:#8b95b5;font-size:11px}
+</style></head><body>
+<div id="top">
+<button onclick="refresh()">🔄</button>
+<button onclick="newFile()">➕ New</button>
+<button onclick="save()">💾 Save</button>
+<button onclick="askAI()">🤖 AI</button>
+<span id="cur" style="color:#4ade80;margin-left:auto">no file</span>
+</div>
+<div id="files"></div>
+<textarea id="editor" placeholder="Select or New file"></textarea>
+<div id="status">Ready</div>
+<script>
+var cur=null;
+function refresh(){
+ try{var a=JSON.parse(jarvis.listCodeFiles());var d=document.getElementById('files');d.innerHTML='';
+ a.forEach(function(n){var e=document.createElement('div');e.className='file';e.textContent='📄 '+n;
+ e.onclick=function(){load(n)};d.appendChild(e);});
+ document.getElementById('status').textContent=a.length+' files';}catch(e){}
+}
+function load(n){document.getElementById('editor').value=jarvis.readCodeFile(n);cur=n;
+ document.getElementById('cur').textContent=n;document.getElementById('status').textContent='Loaded '+n;}
+function newFile(){var n=prompt('File name (e.g. snake.html):');if(!n)return;cur=n;
+ document.getElementById('editor').value='';document.getElementById('cur').textContent=n;}
+function save(){if(!cur)return;var ok=jarvis.writeCodeFile(cur,document.getElementById('editor').value);
+ document.getElementById('status').textContent=ok?'Saved '+cur:'Failed';refresh();}
+function askAI(){if(!cur)return;var c=document.getElementById('editor').value;
+ document.getElementById('status').textContent='AI सोच्दै…';
+ jarvis.askAi('Improve/fix this code. Reply ONLY raw code, no markdown:\n'+c);}
+window.onJarvisReply=function(t){document.getElementById('editor').value=t.replace(/^```\w*\n/,'').replace(/```$/,'');
+ document.getElementById('status').textContent='AI reply आयो — Save थिच्नुहोस्';};
+refresh();
+</script></body></html>
